@@ -16,6 +16,9 @@ reusing your existing host credentials.
   [Keeping Claude Code updated](#keeping-claude-code-updated)).
 - **`update-claude.sh`** — the refresh itself, installed as `claude-box-update`
   inside the image so you can also run it by hand from a shell.
+- **`vp-cache.sh`** — installed as `claude-box-vp-cache`; keeps Node and pnpm in
+  a persistent host cache and refreshes it in the background (see
+  [Node and pnpm cache](#node-and-pnpm-cache-persistent-background-refresh)).
 - **`settings.json`** — Claude Code settings baked into the image at build time
   (see [Baked-in settings](#baked-in-settings-settingsjson)).
 - **`registries.npmrc.example`** — template for your private `@scope` mappings
@@ -224,6 +227,32 @@ bind-mounted host workspace, the store:
 > Caveat: the path is fixed at the mount point, so when you point the box at a
 > directory **outside** `~/workspace` (which is then mounted as the workspace
 > root), the store materialises as `.pnpm-store` inside *that* directory.
+
+## Node and pnpm cache (persistent, background refresh)
+
+Nothing pins a Node version, so Vite+ resolves the latest LTS Node and the latest
+pnpm on every start. In a `--rm` container that used to mean downloading both
+(~20–45 s) before `claude` could launch. Now the runtimes live on the host:
+
+- The runner mounts `~/Library/Application Support/claude-box-vp/` at
+  `/var/cache/claude-box-vp`, and the entrypoint points Vite+'s
+  `js_runtime/` and `package_manager/` at it (only those two dirs; the `vp`
+  binary and shims stay in the image). Versions a repo pins (`.nvmrc`,
+  `packageManager`) land there too, so they download once.
+- **At start (no network):** the newest cached Node and pnpm become this
+  session's default (`vp env default <exact>` in the container's own config).
+  The versions the last refresh installed (`latest` in the cache dir) win over
+  the newest overall, which may be a repo pin. With an empty cache, the runtimes
+  baked into the image (`/opt/claude-box/vp-seed`) are used.
+- **In the background:** a detached job resolves the current latest LTS Node and
+  latest pnpm and installs them into the cache if missing, so the **next** start
+  uses them; the running session keeps its version. It is silent, logs to
+  `refresh.log` in the cache dir, and a `refresh.lock` dir (touched every 20 s,
+  stale after 3 min) keeps two containers from running it at once. A version
+  the image already holds is copied from it rather than downloaded.
+- **No pruning:** another box may be running on any cached version, and which
+  versions repos pin is not known, so old versions stay. Free space by deleting
+  version dirs under `js_runtime/node/` while no box is running.
 
 ## Private registry auth (GitHub Packages)
 

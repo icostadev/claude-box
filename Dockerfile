@@ -73,6 +73,17 @@ RUN mkdir -p /root/.config/pnpm \
 RUN pnpm --version \
  && pnpm add -g --allow-build=@anthropic-ai/claude-code @anthropic-ai/claude-code
 
+# --- Node/pnpm cache ------------------------------------------------------------
+# Move the runtimes Vite+ just downloaded out of VP_HOME and link them back. At
+# start the entrypoint re-points both links at the host cache the runner mounts
+# (vp-cache.sh); these baked copies seed the session when that cache is empty.
+# Only these two dirs move: VP_HOME/bin and current/ (the vp binary and shims)
+# stay in the image.
+RUN mkdir -p /opt/claude-box/vp-seed \
+ && mv "$VP_HOME/js_runtime" "$VP_HOME/package_manager" /opt/claude-box/vp-seed/ \
+ && ln -s /opt/claude-box/vp-seed/js_runtime "$VP_HOME/js_runtime" \
+ && ln -s /opt/claude-box/vp-seed/package_manager "$VP_HOME/package_manager"
+
 # --- pnpm: persistent shared store + private-registry auth -------------------
 # Two settings are baked into the USER-level ~/.npmrc (= a trusted source); a
 # third, OPTIONAL piece — which @scopes are private — is deployment-specific and
@@ -137,7 +148,9 @@ COPY settings.json /etc/claude-code/managed-settings.json
 # --resume` and arg passthrough keep working.
 COPY update-claude.sh /usr/local/bin/claude-box-update
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/claude-box-update /usr/local/bin/entrypoint.sh
+COPY vp-cache.sh /usr/local/bin/claude-box-vp-cache
+RUN chmod +x /usr/local/bin/claude-box-update /usr/local/bin/entrypoint.sh \
+             /usr/local/bin/claude-box-vp-cache
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 # The runner bind-mounts the host's known_hosts to /root/.ssh/known_hosts; make

@@ -38,6 +38,12 @@ CLAUDE_BOX_CPUS="${CLAUDE_BOX_CPUS:-4}"
 # Persistent, sandbox-only ~/.claude (creds+config), in the macOS app-data dir.
 CONFIG_HOME="$HOME/Library/Application Support/claude-box"
 mkdir -p "$CONFIG_HOME"
+# Persistent Node/pnpm cache for Vite+ (see vp-cache.sh). The container is --rm,
+# so without it every start re-downloads the latest LTS Node and pnpm (~20 s)
+# before claude launches. Holds the runtimes plus the background refresh's
+# lock, log (refresh.log) and record of the latest versions.
+VP_CACHE="$HOME/Library/Application Support/claude-box-vp"
+mkdir -p "$VP_CACHE"
 
 # Start the Apple container daemon only if it isn't already up.
 ensure_daemon() {
@@ -181,6 +187,7 @@ if [ "${1:-}" = "shell" ]; then
   exec container run --rm -it \
     -m "$CLAUDE_BOX_MEM" -c "$CLAUDE_BOX_CPUS" \
     -v "$CONFIG_HOME:/root/.claude" \
+    -v "$VP_CACHE:/var/cache/claude-box-vp" \
     ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
     -v "$MOUNT_SRC:$CONTAINER_WS" -w "$WORKDIR" \
     "$IMAGE" bash "$@"
@@ -189,6 +196,7 @@ fi
 exec container run --rm -it \
   -m "$CLAUDE_BOX_MEM" -c "$CLAUDE_BOX_CPUS" \
   -v "$CONFIG_HOME:/root/.claude" \
+  -v "$VP_CACHE:/var/cache/claude-box-vp" \
   ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
   -v "$MOUNT_SRC:$CONTAINER_WS" -w "$WORKDIR" \
   "$IMAGE" "$@"

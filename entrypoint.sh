@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # claude-box container entrypoint.
 #
-# Two jobs, in this order:
-#   1. work out what we were actually asked to run, and
-#   2. refresh Claude Code first — but ONLY when that command is `claude`.
+# Three jobs, in this order:
+#   1. work out what we were actually asked to run,
+#   2. select the cached Node/pnpm and start their background refresh, and
+#   3. refresh Claude Code first — but ONLY when that command is `claude`.
 #
 # The order matters: a `./claude-box shell` should hand you a prompt now, not
 # after a package install it has no use for. Explicit commands (bash, git, …)
@@ -21,6 +22,13 @@ if [ "$#" -eq 0 ]; then
 elif [ "${1#-}" != "$1" ]; then
   set -- claude "$@"
 fi
+
+# Node/pnpm come from the host-side cache the runner mounts: pick the newest
+# cached versions for this session (no network), then refresh the cache in a
+# detached background job so a newer LTS/pnpm is used from the NEXT start on.
+# See vp-cache.sh. Both are silent and never fail the start.
+claude-box-vp-cache select || true
+claude-box-vp-cache refresh --background || true
 
 # Set CLAUDE_BOX_SKIP_UPDATE=1 to skip the refresh for `claude` too (fast
 # offline start). Always exits 0, so a failed update never stops the handoff.
