@@ -8,7 +8,7 @@ reusing your existing host credentials.
 
 - **`Dockerfile`** — the sandbox image (`claude-box:latest`). Debian base plus
   `git`, `curl`, `ripgrep`, `jq`, `less`, `openssh-client`, the GitHub CLI (`gh`)
-  with the **`gh-stack`** extension, **gitleaks**, **`python3`** and **`pre-commit`**
+  with the **`gh-stack`** extension, **gitleaks**, **helm 3**, **`python3`** and **`pre-commit`**
   (so repo git hooks run), Node via **Vite+** (VoidZero), pnpm provided by Vite+
   (no corepack), and Claude Code.
 - **`entrypoint.sh`** — container entrypoint; decides what to run and refreshes

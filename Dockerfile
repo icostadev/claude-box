@@ -41,6 +41,28 @@ RUN set -eux; \
     chmod +x /usr/local/bin/gitleaks; \
     gitleaks version
 
+# --- helm 3 — engineers render charts locally (`helm template`, `helm lint`) ---
+# Baked in because a runtime download is blocked by the tool-use classifier.
+# Pinned version + the SHA-256 published with the release (get.helm.sh
+# .sha256sum, matching the GitHub release notes); the build fails on mismatch.
+# Bump all three together.
+ARG HELM_VERSION=3.22.1
+ARG HELM_SHA256_ARM64=4c29e286b279d170fa048ddfc3e4e83dcd069ca9c52102766ba672d7149e694d
+ARG HELM_SHA256_AMD64=896cf63684a42a723d61c980369d6e588330927deb13676ca0d85006dd6da0ea
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+        arm64) h_arch=arm64; h_sha="$HELM_SHA256_ARM64" ;; \
+        amd64) h_arch=amd64; h_sha="$HELM_SHA256_AMD64" ;; \
+        *) echo "unsupported arch" >&2; exit 1 ;; \
+    esac; \
+    tgz="/tmp/helm-v${HELM_VERSION}-linux-${h_arch}.tar.gz"; \
+    curl -fsSL -o "$tgz" "https://get.helm.sh/helm-v${HELM_VERSION}-linux-${h_arch}.tar.gz"; \
+    echo "${h_sha}  ${tgz}" | sha256sum -c -; \
+    tar -xzf "$tgz" -C /usr/local/bin --strip-components=1 "linux-${h_arch}/helm"; \
+    rm -f "$tgz"; \
+    chmod +x /usr/local/bin/helm; \
+    helm version --short
+
 # --- Vite+ (VoidZero unified toolchain) manages the Node.js runtime ----------
 # Docker RUN steps don't source shell profiles, so put VP_HOME/bin (where the
 # `vp` binary + its node/npm/pnpm shims live) on PATH explicitly.
