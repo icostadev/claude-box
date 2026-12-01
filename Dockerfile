@@ -143,6 +143,12 @@ RUN printf '%s\n' \
 # persists the login across container restarts (decoupled from the host).
 ENV CLAUDE_CONFIG_DIR=/root/.claude
 
+# Temp files go to /tmp, never `/`. With TMPDIR unset or empty, agent shells
+# wrote scratch files (`"$TMPDIR/x"` → `/x`) at the filesystem root, where
+# Claude Code's rm safety check then refuses to delete them.
+ENV TMPDIR=/tmp
+RUN mkdir -p /tmp && chmod 1777 /tmp
+
 # --- Baked-in Claude Code settings (starts every session in AUTO mode) --------
 # `settings.json` in this repo is the single source of truth for how Claude Code
 # behaves in the box; it is copied in at BUILD time, so edits need a rebuild.
